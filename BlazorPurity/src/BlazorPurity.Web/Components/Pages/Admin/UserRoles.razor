@@ -1,0 +1,153 @@
+﻿@page "/admin/users/{UserId}/roles"
+@attribute [Authorize(Roles = "SuperAdmin,Admin")]
+
+@using System.Security.Claims
+@using BlazorPurity.Application.Admin.DTOs
+@using BlazorPurity.Application.Admin.Interfaces
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+
+@inject IAdminRoleService RoleService
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject NavigationManager Navigation
+
+<PageTitle>User Roles</PageTitle>
+
+<h3 class="mb-3">Manage User Roles</h3>
+
+@if (isLoading)
+{
+    <p>Loading roles...</p>
+}
+else
+{
+    @if (!string.IsNullOrWhiteSpace(message))
+    {
+        <div class="alert @(succeeded ? "alert-success" : "alert-danger")">
+            @message
+        </div>
+    }
+
+    <div class="card">
+        <div class="card-body">
+            <h5>Assigned Roles</h5>
+
+            @foreach (var role in availableRoles)
+            {
+                <div class="form-check mb-2" @key="role.Name">
+                    <input class="form-check-input"
+                           type="checkbox"
+                           id="@($"role-{role.Id}")"
+                           checked="@selectedRoles.Contains(role.Name)"
+                           @onchange="e => SetRole(role.Name, e.Value is true)" />
+
+                    <label class="form-check-label"
+                           for="@($"role-{role.Id}")">
+                        @role.Name
+
+                        @if (role.IsSystemRole)
+                        {
+                            <span class="badge bg-secondary ms-2">System</span>
+                        }
+                    </label>
+                </div>
+            }
+
+            <div class="mt-4">
+                <button class="btn btn-primary"
+                        @onclick="SaveRoles"
+                        disabled="@isSaving">
+                    @(isSaving ? "Saving..." : "Save Changes")
+                </button>
+
+                <button class="btn btn-secondary ms-2"
+                        @onclick="GoBack">
+                    Back
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public string UserId { get; set; } = string.Empty;
+
+    private List<AdminRoleDto> availableRoles = [];
+    private HashSet<string> selectedRoles =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    private string? actorUserId;
+    private string? message;
+
+    private bool isLoading = true;
+    private bool isSaving;
+    private bool succeeded;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthenticationStateProvider
+            .GetAuthenticationStateAsync();
+
+        actorUserId = state.User
+            .FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+        var isSuperAdmin = state.User.IsInRole("SuperAdmin");
+
+        var allRoles = await RoleService.GetRolesAsync();
+
+        availableRoles = allRoles
+            .Where(r => isSuperAdmin ||
+                        r.Name.Equals("User",
+                            StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        var currentRoles = await RoleService.GetUserRolesAsync(UserId);
+
+        selectedRoles = new HashSet<string>(
+            currentRoles,
+            StringComparer.OrdinalIgnoreCase);
+
+        isLoading = false;
+    }
+
+    private void SetRole(string roleName, bool isChecked)
+    {
+        if (isChecked)
+            selectedRoles.Add(roleName);
+        else
+            selectedRoles.Remove(roleName);
+    }
+
+    private async Task SaveRoles()
+    {
+        if (string.IsNullOrWhiteSpace(actorUserId))
+            return;
+
+        isSaving = true;
+        message = null;
+
+        try
+        {
+            var result = await RoleService.UpdateUserRolesAsync(
+                new UpdateUserRolesRequest
+                {
+                    UserId = UserId,
+                    Roles = selectedRoles.ToList()
+                },
+                actorUserId);
+
+            succeeded = result.Succeeded;
+            message = result.Message;
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private void GoBack()
+    {
+        Navigation.NavigateTo("/admin/users");
+    }
+}

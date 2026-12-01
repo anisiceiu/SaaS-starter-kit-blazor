@@ -1,0 +1,204 @@
+﻿@page "/admin/users"
+@attribute [Authorize(Roles = "SuperAdmin,Admin")]
+
+@using System.Security.Claims
+@using BlazorPurity.Application.Admin.DTOs
+@using BlazorPurity.Application.Admin.Interfaces
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+
+@inject IAdminUserService AdminUserService
+@inject AuthenticationStateProvider AuthenticationStateProvider
+
+<PageTitle>User Management</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3>User Management</h3>
+    <span>Total: @result.TotalCount</span>
+</div>
+
+<div class="input-group mb-3">
+    <input class="form-control"
+           placeholder="Search by name or email..."
+           @bind="searchTerm"
+           @bind:event="oninput" />
+
+    <button class="btn btn-primary" @onclick="SearchUsers">
+        Search
+    </button>
+</div>
+
+@if (isLoading)
+{
+    <p>Loading users...</p>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Roles</th>
+                    <th>Status</th>
+                    <th>Email Confirmed</th>
+                    <th>Created</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                @foreach (var user in result.Items)
+                {
+                    <tr @key="user.Id">
+                        <td>@user.FullName</td>
+                        <td>@user.Email</td>
+                        <td>@string.Join(", ", user.Roles)</td>
+
+                        <td>
+                            @if (user.IsActive)
+                            {
+                                <span class="badge bg-success">Active</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-secondary">Inactive</span>
+                            }
+                        </td>
+
+                        <td>
+                            @(user.EmailConfirmed ? "Yes" : "No")
+                        </td>
+
+                        <td>
+                            @user.CreatedAtUtc.ToString("dd MMM yyyy")
+                        </td>
+
+                        <td>
+                            <button class="btn btn-sm @(user.IsActive ? "btn-outline-danger" : "btn-outline-success")"
+                                    disabled="@isLoading"
+                                    @onclick="() => ToggleUser(user)">
+                                @(user.IsActive ? "Deactivate" : "Activate")
+                            </button>
+
+                            <a href="@($"/admin/users/{user.Id}/roles")"
+                               class="btn btn-sm btn-outline-primary">
+                                Manage Roles
+                            </a>
+                        </td>
+
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center">
+        <span>
+            Page @result.Page of @result.TotalPages
+        </span>
+
+        <div class="btn-group">
+            <button class="btn btn-outline-secondary"
+                    disabled="@(result.Page <= 1)"
+                    @onclick="PreviousPage">
+                Previous
+            </button>
+
+            <button class="btn btn-outline-secondary"
+                    disabled="@(result.Page >= result.TotalPages)"
+                    @onclick="NextPage">
+                Next
+            </button>
+        </div>
+    </div>
+}
+
+@if (!string.IsNullOrWhiteSpace(message))
+{
+    <div class="alert alert-info mt-3">@message</div>
+}
+
+@code {
+    private PagedResult<AdminUserDto> result = new();
+    private string? searchTerm;
+    private string? currentAdminUserId;
+    private string? message;
+    private bool isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var authState =
+            await AuthenticationStateProvider.GetAuthenticationStateAsync();
+
+        currentAdminUserId = authState.User
+            .FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+        await LoadUsers();
+    }
+
+    private async Task LoadUsers()
+    {
+        isLoading = true;
+
+        try
+        {
+            result = await AdminUserService.GetUsersAsync(
+                new UserListRequest
+                {
+                    SearchTerm = searchTerm,
+                    Page = result.Page < 1 ? 1 : result.Page,
+                    PageSize = 10
+                });
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task SearchUsers()
+    {
+        result.Page = 1;
+        await LoadUsers();
+    }
+
+    private async Task PreviousPage()
+    {
+        if (result.Page <= 1)
+            return;
+
+        result.Page--;
+        await LoadUsers();
+    }
+
+    private async Task NextPage()
+    {
+        if (result.Page >= result.TotalPages)
+            return;
+
+        result.Page++;
+        await LoadUsers();
+    }
+
+    private async Task ToggleUser(AdminUserDto user)
+    {
+        if (string.IsNullOrWhiteSpace(currentAdminUserId))
+            return;
+
+        message = null;
+
+        var success = await AdminUserService.SetUserActiveAsync(
+            user.Id,
+            !user.IsActive,
+            currentAdminUserId);
+
+        message = success
+            ? "User status updated successfully."
+            : "Unable to update user status.";
+
+        if (success)
+            await LoadUsers();
+    }
+}

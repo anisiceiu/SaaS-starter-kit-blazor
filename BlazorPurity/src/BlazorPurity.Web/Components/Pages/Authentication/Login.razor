@@ -1,0 +1,182 @@
+﻿@page "/authentication/login"
+@layout Layout.PublicLayout
+
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Components
+
+@inject AntiforgeryStateProvider AntiforgeryStateProvider
+@inject NavigationManager Navigation
+
+<PageTitle>Sign In</PageTitle>
+
+<div class="bg-body-tertiary min-vh-100 d-flex flex-row align-items-center">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-md-8 col-lg-6 col-xl-5">
+                <div class="d-flex flex-column gap-4">
+
+                    <div class="text-center">
+                        <h1 class="h3 fw-bold">Blazor Purity</h1>
+                    </div>
+
+                    <div class="card p-4 shadow-sm border-0">
+                        <div class="card-body d-flex flex-column gap-4">
+
+                            <h2 class="h5 text-center mb-0">
+                                Login to your account
+                            </h2>
+
+                            <form method="post" action="/api/authentication/login" data-enhance="false">
+                                <input type="hidden"
+                                       name="__RequestVerificationToken"
+                                       value="@AntiforgeryStateProvider.GetAntiforgeryToken().Value" />
+
+                                <input type="hidden"
+                                       name="ReturnUrl"
+                                       value="@ReturnUrl" />
+
+                                <div class="row gy-3">
+
+                                    <div class="col-12">
+                                        <label for="email" class="form-label">
+                                            Email address
+                                        </label>
+                                        <input id="email"
+                                               name="Email"
+                                               type="email"
+                                               class="form-control"
+                                               placeholder="your@email.com"
+                                               autocomplete="email"
+                                               required />
+                                    </div>
+
+                                    <div class="col-12">
+                                        <div class="d-flex justify-content-between">
+                                            <label for="password" class="form-label">
+                                                Password
+                                            </label>
+                                            <a href="/authentication/forgot-password">
+                                                I forgot password
+                                            </a>
+                                        </div>
+
+                                        <div class="input-group">
+                                            <input id="password"
+                                                   name="Password"
+                                                   type="@(ShowPassword ? "text" : "password")"
+                                                   class="form-control"
+                                                   placeholder="Your password"
+                                                   autocomplete="current-password"
+                                                   required />
+
+                                            <button type="button"
+                                                    class="btn btn-outline-secondary"
+                                                    @onclick="TogglePassword"
+                                                    aria-label="Toggle password visibility">
+                                                <i class="bi @(ShowPassword ? "bi-eye-slash" : "bi-eye")"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div class="col-12">
+                                        <div class="form-check">
+                                            <input id="rememberMe"
+                                                   name="RememberMe"
+                                                   type="checkbox"
+                                                   value="true"
+                                                   class="form-check-input" />
+                                            <label for="rememberMe"
+                                                   class="form-check-label">
+                                                Remember me on this device
+                                            </label>
+                                        </div>
+                                    </div>
+
+                                    @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+                                    {
+                                        <div class="col-12">
+                                            <div class="alert alert-danger mb-0">
+                                                @ErrorMessage
+                                            </div>
+                                        </div>
+                                    }
+
+                                    <div class="col-12">
+                                        <button type="submit"
+                                                class="btn btn-primary w-100">
+                                            Sign in
+                                        </button>
+                                    </div>
+
+                                </div>
+                            </form>
+
+                            <div class="position-relative">
+                                <hr />
+                                <div class="position-absolute top-50 start-50 translate-middle bg-white px-2 text-body-tertiary text-uppercase small">
+                                    or
+                                </div>
+                            </div>
+
+                            <div class="row g-2">
+                                <div class="col">
+                                    <a href="/authentication/external/google"
+                                       class="btn btn-outline-secondary w-100">
+                                        <i class="bi bi-google me-1"></i>
+                                        Google
+                                    </a>
+                                </div>
+                                <div class="col">
+                                    <a href="/authentication/external/apple"
+                                       class="btn btn-outline-secondary w-100">
+                                        <i class="bi bi-apple me-1"></i>
+                                        Apple
+                                    </a>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+
+                    <div class="text-center text-body-secondary">
+                        Need an account?
+                        <a href="/authentication/register">Sign up</a>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private AntiforgeryRequestToken? Token { get; set; }
+
+    private bool ShowPassword { get; set; }
+
+    [SupplyParameterFromQuery(Name = "returnUrl")]
+    public string? ReturnUrl { get; set; }
+
+    [SupplyParameterFromQuery(Name = "error")]
+    public string? Error { get; set; }
+
+    private string? ErrorMessage => Error switch
+    {
+        "invalid" => "Invalid email or password.",
+        "locked" => "Your account is temporarily locked. Please try again later.",
+        "email-not-confirmed" => "Please confirm your email address before signing in.",
+        "inactive" => "Your account is currently inactive.",
+        _ => null
+    };
+
+    protected override void OnInitialized()
+    {
+        Token =
+            AntiforgeryStateProvider.GetAntiforgeryToken();
+    }
+
+    private void TogglePassword()
+    {
+        ShowPassword = !ShowPassword;
+    }
+}

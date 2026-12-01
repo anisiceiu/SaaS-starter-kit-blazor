@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/BlazorPurity.Application/BlazorPurity.Application.csproj" />
+    <Project Path="src/BlazorPurity.Domain/BlazorPurity.Domain.csproj" />
+    <Project Path="src/BlazorPurity.Infrastructure/BlazorPurity.Infrastructure.csproj" />
+    <Project Path="src/BlazorPurity.Web/BlazorPurity.Web.csproj" />
+  </Folder>
+</Solution>

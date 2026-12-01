@@ -1,0 +1,225 @@
+﻿@page "/authentication/register"
+@layout Layout.PublicLayout
+
+@using System.ComponentModel.DataAnnotations
+@using System.Net.Http.Json
+
+@inject HttpClient Http
+@inject NavigationManager Navigation
+
+<div class="bg-body-tertiary min-vh-100 d-flex flex-row align-items-center">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-md-8 col-lg-6 col-xl-5">
+
+                <div class="d-flex flex-column gap-4">
+
+                    <div class="text-center">
+                        <h1 class="h3 fw-bold">Blazor Purity</h1>
+                    </div>
+
+                    <div class="card border-light shadow-sm p-4">
+
+                        <h5 class="card-title mb-4">
+                            Create an account
+                        </h5>
+
+                        <EditForm Model="@Model" OnValidSubmit="@HandleRegister" FormName="RegisterForm">
+                            <DataAnnotationsValidator />
+                            <ValidationSummary />
+
+                            <!-- Full Name -->
+                            <div class="mb-3">
+                                <label class="form-label-custom">
+                                    Full Name
+                                </label>
+
+                                <InputText class="form-control-custom"
+                                           placeholder="Enter fullname"
+                                           @bind-Value="Model.FullName" />
+
+                                <ValidationMessage For="@(() => Model.FullName)" />
+                            </div>
+
+                            <!-- Email -->
+                            <div class="mb-3">
+                                <label class="form-label-custom">
+                                    Email Address
+                                </label>
+
+                                <InputText class="form-control-custom"
+                                           type="email"
+                                           placeholder="name@example.com"
+                                           @bind-Value="Model.Email" />
+
+                                <div class="form-text">
+                                    We'll never share your email with anyone else.
+                                </div>
+
+                                <ValidationMessage For="@(() => Model.Email)" />
+                            </div>
+
+                            <!-- Password -->
+                            <div class="mb-3">
+                                <label class="form-label-custom">
+                                    Password
+                                </label>
+
+                                <div class="input-group">
+                                    <InputText type="@(ShowPassword ? "text" : "password")"
+                                               class="form-control"
+                                               placeholder="Enter your secure password"
+                                               @bind-Value="Model.Password" />
+
+                                    <button type="button"
+                                            class="btn btn-outline-secondary"
+                                            @onclick="TogglePassword">
+                                        <i class="bi @(ShowPassword ? "bi-eye-slash" : "bi-eye")"></i>
+                                    </button>
+                                </div>
+
+                                <ValidationMessage For="@(() => Model.Password)" />
+                            </div>
+
+                            <!-- Retype Password -->
+                            <div class="mb-3">
+                                <label class="form-label-custom">
+                                    Retype Password
+                                </label>
+
+                                <div class="input-group">
+                                    <InputText type="@(ShowPassword ? "text" : "password")"
+                                               class="form-control"
+                                               placeholder="Retype your password"
+                                               @bind-Value="Model.ReTypedPassword" />
+
+                                    <button type="button"
+                                            class="btn btn-outline-secondary"
+                                            @onclick="TogglePassword">
+                                        <i class="bi @(ShowPassword ? "bi-eye-slash" : "bi-eye")"></i>
+                                    </button>
+                                </div>
+
+                                <ValidationMessage For="@(() => Model.ReTypedPassword)" />
+                            </div>
+
+                            @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+                            {
+                                <div class="alert alert-danger mb-3">
+                                    @ErrorMessage
+                                </div>
+                            }
+
+                            <button type="submit"
+                                    class="btn btn-primary w-100"
+                                    disabled="@IsLoading">
+
+                                @if (IsLoading)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-2"></span>
+                                    <span>Signing up...</span>
+                                }
+                                else
+                                {
+                                    <span>Sign Up</span>
+                                }
+                            </button>
+
+                        </EditForm>
+
+                    </div>
+
+                </div>
+
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+
+    private RegisterInputModel Model { get; set; } = new();
+
+    private bool ShowPassword { get; set; }
+
+    private bool IsLoading { get; set; }
+
+    private string? ErrorMessage { get; set; }
+
+    private void TogglePassword()
+    {
+        ShowPassword = !ShowPassword;
+    }
+
+    private async Task HandleRegister()
+    {
+        ErrorMessage = null;
+        IsLoading = true;
+
+        try
+        {
+            var request = new
+            {
+                FullName = Model.FullName,
+                Email = Model.Email,
+                Password = Model.Password
+            };
+
+            var response = await Http.PostAsJsonAsync(
+                "/api/authentication/register",
+                request);
+
+            if (response.IsSuccessStatusCode)
+            {
+                Navigation.NavigateTo(
+                    "/authentication/registration-success");
+
+                return;
+            }
+
+            var error =
+                await response.Content.ReadFromJsonAsync<RegistrationErrorResponse>();
+
+            ErrorMessage =
+                error?.Errors != null && error.Errors.Any()
+    ? string.Join("<br/>", error.Errors)
+    : (response.StatusCode == System.Net.HttpStatusCode.Conflict
+                    ? "An account with this email already exists."
+                    : "Registration failed. Please check your information.");
+        }
+        catch
+        {
+            ErrorMessage =
+                "Unable to connect to the server. Please try again.";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private sealed class RegistrationErrorResponse
+    {
+        public string? Message { get; set; }
+        public List<string> Errors { get; set; } = [];
+    }
+
+    public sealed class RegisterInputModel
+    {
+        [Required(ErrorMessage = "Full name is required")]
+        public string FullName { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Email is required")]
+        [EmailAddress]
+        public string Email { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Password is required")]
+        public string Password { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Retype password is required")]
+        [Compare(nameof(Password),
+            ErrorMessage = "Passwords do not match")]
+        public string ReTypedPassword { get; set; } = string.Empty;
+    }
+
+}

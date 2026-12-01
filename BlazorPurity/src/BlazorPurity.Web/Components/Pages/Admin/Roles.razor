@@ -1,0 +1,277 @@
+﻿@page "/admin/roles"
+@attribute [Authorize(Roles = "SuperAdmin,Admin")]
+
+@using System.Security.Claims
+@using BlazorPurity.Application.Admin.DTOs
+@using BlazorPurity.Application.Admin.Interfaces
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+
+@inject IAdminRoleService RoleService
+@inject AuthenticationStateProvider AuthenticationStateProvider
+
+<PageTitle>Role Management</PageTitle>
+
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3>Role Management</h3>
+    <AuthorizeView Context="authContext" Roles="SuperAdmin">
+        <button class="btn btn-primary" @onclick="ShowCreateForm">
+            <i class="bi bi-plus-lg"></i> Create Role
+        </button>
+    </AuthorizeView>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(message))
+{
+    <div class="alert @(operationSucceeded ? "alert-success" : "alert-danger")">
+        @message
+    </div>
+}
+
+<AuthorizeView Context="authContext" Roles="SuperAdmin">
+    @if (showCreateForm)
+    {
+        <div class="card mb-4">
+            <div class="card-body">
+                <h5>Create New Role</h5>
+
+                <EditForm Model="createRequest" OnValidSubmit="CreateRole">
+                    <DataAnnotationsValidator />
+
+                    <div class="mb-3">
+                        <label class="form-label">Role Name</label>
+                        <InputText class="form-control"
+                                   @bind-Value="createRequest.Name"
+                                   placeholder="Example: SupportAgent" />
+                        <ValidationMessage For="@(() => createRequest.Name)" />
+                    </div>
+
+                    <button class="btn btn-primary" type="submit"
+                            disabled="@isLoading">
+                        Create
+                    </button>
+
+                    <button class="btn btn-secondary ms-2"
+                            type="button"
+                            @onclick="CancelCreate">
+                        Cancel
+                    </button>
+                </EditForm>
+            </div>
+        </div>
+    }
+</AuthorizeView>
+
+@if (isLoading)
+{
+    <p>Loading roles...</p>
+}
+else
+{
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Role</th>
+                        <th>Users</th>
+                        <th>Type</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var role in roles)
+                    {
+                        <tr @key="role.Id">
+                            <td>
+                                <strong>@role.Name</strong>
+                            </td>
+                            <td>@role.UserCount</td>
+                            <td>
+                                @if (role.IsSystemRole)
+                                {
+                                    <span class="badge bg-secondary">System</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-primary">Custom</span>
+                                }
+                            </td>
+                            <td>
+                                <AuthorizeView Context="formContext" Roles="SuperAdmin">
+                                    @if (!role.IsSystemRole)
+                                    {
+                                        <button class="btn btn-sm btn-outline-primary me-1"
+                                                @onclick="() => StartRename(role)">
+                                            Rename
+                                        </button>
+
+                                        <button class="btn btn-sm btn-outline-danger"
+                                                @onclick="() => DeleteRole(role.Id)">
+                                            Delete
+                                        </button>
+                                    }
+                                </AuthorizeView>
+                            </td>
+                        </tr>
+
+                        @if (editingRoleId == role.Id)
+                        {
+                            <tr>
+                                <td colspan="4">
+                                    <EditForm Model="renameRequest"
+                                              OnValidSubmit="RenameRole">
+                                        <DataAnnotationsValidator />
+
+                                        <div class="d-flex gap-2">
+                                            <InputText class="form-control"
+                                                       @bind-Value="renameRequest.Name" />
+
+                                            <button class="btn btn-primary"
+                                                    type="submit">
+                                                Save
+                                            </button>
+
+                                            <button class="btn btn-secondary"
+                                                    type="button"
+                                                    @onclick="CancelRename">
+                                                Cancel
+                                            </button>
+                                        </div>
+
+                                        <ValidationMessage For="@(() => renameRequest.Name)" />
+                                    </EditForm>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@code {
+    private List<AdminRoleDto> roles = [];
+    private CreateRoleRequest createRequest = new();
+    private CreateRoleRequest renameRequest = new();
+
+    private string? actorUserId;
+    private string? editingRoleId;
+    private string? message;
+
+    private bool showCreateForm;
+    private bool isLoading = true;
+    private bool operationSucceeded;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthenticationStateProvider
+            .GetAuthenticationStateAsync();
+
+        actorUserId = state.User
+            .FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+        await LoadRoles();
+    }
+
+    private async Task LoadRoles()
+    {
+        isLoading = true;
+
+        try
+        {
+            roles = (await RoleService.GetRolesAsync()).ToList();
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void ShowCreateForm()
+    {
+        createRequest = new();
+        showCreateForm = true;
+        message = null;
+    }
+
+    private void CancelCreate()
+    {
+        showCreateForm = false;
+    }
+
+    private async Task CreateRole()
+    {
+        if (string.IsNullOrWhiteSpace(actorUserId))
+            return;
+
+        var result = await RoleService.CreateRoleAsync(
+            createRequest.Name, actorUserId);
+
+        SetMessage(result);
+
+        if (result.Succeeded)
+        {
+            showCreateForm = false;
+            createRequest = new();
+            await LoadRoles();
+        }
+    }
+
+    private void StartRename(AdminRoleDto role)
+    {
+        editingRoleId = role.Id;
+        renameRequest = new CreateRoleRequest
+        {
+            Name = role.Name
+        };
+        message = null;
+    }
+
+    private void CancelRename()
+    {
+        editingRoleId = null;
+    }
+
+    private async Task RenameRole()
+    {
+        if (string.IsNullOrWhiteSpace(actorUserId) ||
+            string.IsNullOrWhiteSpace(editingRoleId))
+            return;
+
+        var result = await RoleService.RenameRoleAsync(
+            editingRoleId,
+            renameRequest.Name,
+            actorUserId);
+
+        SetMessage(result);
+
+        if (result.Succeeded)
+        {
+            editingRoleId = null;
+            await LoadRoles();
+        }
+    }
+
+    private async Task DeleteRole(string roleId)
+    {
+        if (string.IsNullOrWhiteSpace(actorUserId))
+            return;
+
+        var result = await RoleService.DeleteRoleAsync(
+            roleId, actorUserId);
+
+        SetMessage(result);
+
+        if (result.Succeeded)
+            await LoadRoles();
+    }
+
+    private void SetMessage(AdminOperationResult result)
+    {
+        operationSucceeded = result.Succeeded;
+        message = result.Message;
+    }
+}
