@@ -172,7 +172,7 @@ else
 
         try
         {
-            filter.PageSize = 20;
+            filter.PageSize = 10;
 
             result = await AuditLogService.GetLogsAsync(filter);
         }
@@ -193,7 +193,7 @@ else
         filter = new AuditLogQuery
         {
             Page = 1,
-            PageSize = 20
+            PageSize = 10
         };
 
         await LoadLogs();
