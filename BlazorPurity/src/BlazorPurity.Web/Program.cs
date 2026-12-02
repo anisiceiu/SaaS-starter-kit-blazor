@@ -15,6 +15,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
+using System.Net;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -94,6 +95,8 @@ builder.Services
         "Paddle API URL does not match the selected environment.")
     .ValidateOnStart();
 
+builder.Services.AddSingleton<PaddleWebhookSignatureValidator>();
+
 var app = builder.Build();
 
 
@@ -141,13 +144,20 @@ app.UseAuthorization();
 
 app.UseAntiforgery();
 
+app.MapPaddleWebhookEndpoints();
+
+
 
 
 app.MapPurityAuthenticationEndpoints();
 app.MapBillingEndpoints();
 
+
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
-    .AddInteractiveServerRenderMode().RequireAuthorization();
+    .AddInteractiveServerRenderMode();
+//.RequireAuthorization();
+
+
 
 app.Run();
