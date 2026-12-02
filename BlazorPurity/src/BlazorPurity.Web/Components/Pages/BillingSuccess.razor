@@ -1,0 +1,50 @@
+﻿@page "/billing/success"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+
+<PageTitle>Payment submitted - Blazor Purity</PageTitle>
+
+<div class="container py-5">
+
+    <div class="row justify-content-center">
+
+        <div class="col-md-7">
+
+            <div class="card shadow-sm text-center">
+
+                <div class="card-body p-5">
+
+                    <div class="mb-3">
+                        <span class="display-3 text-success">
+                            ✓
+                        </span>
+                    </div>
+
+                    <h2 class="fw-bold">
+                        Checkout completed
+                    </h2>
+
+                    <p class="text-muted mt-3">
+                        Thank you for choosing Blazor Purity.
+                    </p>
+
+                    <p>
+                        Your payment is being verified.
+                        Your subscription will become active after
+                        our server receives and processes confirmation
+                        from Paddle.
+                    </p>
+
+                    <a href="/admin"
+                       class="btn btn-primary mt-3">
+                        Go to Dashboard
+                    </a>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>

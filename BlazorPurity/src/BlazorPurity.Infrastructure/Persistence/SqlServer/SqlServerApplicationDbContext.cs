@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
+using System.Reflection.Emit;
 using System.Text;
 
 namespace BlazorPurity.Infrastructure.Persistence.SqlServer
@@ -16,6 +17,13 @@ namespace BlazorPurity.Infrastructure.Persistence.SqlServer
     {
 
         public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+        public DbSet<Subscription> Subscriptions => Set<Subscription>();
+
+        public DbSet<BillingTransaction> BillingTransactions
+            => Set<BillingTransaction>();
+
+        public DbSet<ProcessedWebhookEvent> ProcessedWebhookEvents
+            => Set<ProcessedWebhookEvent>();
         public SqlServerApplicationDbContext(
             DbContextOptions<SqlServerApplicationDbContext> options)
             : base(options)
@@ -36,6 +44,44 @@ namespace BlazorPurity.Infrastructure.Persistence.SqlServer
 
                 entity.Property(x => x.IsActive)
                     .HasDefaultValue(true);
+            });
+
+            builder.Entity<Subscription>(entity =>
+            {
+                entity.HasKey(x => x.Id);
+
+                entity.HasIndex(x => x.PaddleSubscriptionId)
+                    .IsUnique();
+
+                entity.HasIndex(x => x.UserId);
+
+                entity.Property(x => x.UserId)
+                    .HasMaxLength(450);
+
+                entity.Property(x => x.Status)
+                    .HasMaxLength(30);
+
+                entity.Property(x => x.PlanCode)
+                    .HasMaxLength(50);
+            });
+
+            builder.Entity<BillingTransaction>(entity =>
+            {
+                entity.HasKey(x => x.Id);
+
+                entity.HasIndex(x => x.PaddleTransactionId)
+                    .IsUnique();
+
+                entity.Property(x => x.CurrencyCode)
+                    .HasMaxLength(3);
+            });
+
+            builder.Entity<ProcessedWebhookEvent>(entity =>
+            {
+                entity.HasKey(x => x.Id);
+
+                entity.HasIndex(x => x.PaddleEventId)
+                    .IsUnique();
             });
         }
     }

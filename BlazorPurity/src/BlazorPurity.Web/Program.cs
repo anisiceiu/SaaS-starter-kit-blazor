@@ -1,15 +1,20 @@
 using BlazorPurity.Application.Admin.Interfaces;
 using BlazorPurity.Application.Auditing.Interfaces;
+using BlazorPurity.Application.Billing;
 using BlazorPurity.Infrastructure.Admin;
 using BlazorPurity.Infrastructure.Auditing;
+using BlazorPurity.Infrastructure.Billing;
+using BlazorPurity.Infrastructure.Billing.Paddle;
 using BlazorPurity.Infrastructure.Identity;
 using BlazorPurity.Web.Authentication;
 using BlazorPurity.Web.Components;
+using BlazorPurity.Web.Endpoints;
 using BlazorPurity.Web.Services;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -27,12 +32,18 @@ builder.Services.AddCascadingAuthenticationState();
 
 builder.Services.AddPurityIdentity(builder.Configuration);
 
+builder.Services.Configure<PaddleOptions>(
+    builder.Configuration.GetSection("Paddle"));
+
 builder.Services.AddScoped<
     IIdentityEmailSender,
     DevelopmentEmailSender>();
 builder.Services.AddScoped<IAdminUserService, AdminUserService>();
 builder.Services.AddScoped<IAdminRoleService, AdminRoleService>();
 builder.Services.AddScoped<IAuditLogService, AuditLogService>();
+
+builder.Services.AddScoped<IBillingPlanService, BillingPlanService>();
+
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<CustomAntiforgeryStateProvider>();
 builder.Services.AddScoped(sp =>
@@ -41,6 +52,47 @@ builder.Services.AddScoped(sp =>
         BaseAddress = new Uri(
             sp.GetRequiredService<NavigationManager>().BaseUri)
     });
+
+
+builder.Services.AddHttpClient<IPaddleCheckoutService, PaddleCheckoutService>(
+    (serviceProvider, client) =>
+    {
+        var options = serviceProvider
+            .GetRequiredService<IOptions<PaddleOptions>>()
+            .Value;
+
+        client.BaseAddress = new Uri(
+            options.ApiBaseUrl.TrimEnd('/') + "/");
+
+        client.Timeout = TimeSpan.FromSeconds(30);
+    });
+
+builder.Services
+    .AddOptions<PaddleOptions>()
+    .Bind(builder.Configuration.GetSection(PaddleOptions.SectionName))
+    .Validate(
+        options =>
+            options.Environment.Equals(
+                "Sandbox",
+                StringComparison.OrdinalIgnoreCase)
+            ||
+            options.Environment.Equals(
+                "Production",
+                StringComparison.OrdinalIgnoreCase),
+        "Paddle environment must be Sandbox or Production.")
+    .Validate(
+        options =>
+            options.Environment.Equals(
+                "Sandbox",
+                StringComparison.OrdinalIgnoreCase)
+                ? options.ApiBaseUrl.StartsWith(
+                    "https://sandbox-api.paddle.com",
+                    StringComparison.OrdinalIgnoreCase)
+                : options.ApiBaseUrl.StartsWith(
+                    "https://api.paddle.com",
+                    StringComparison.OrdinalIgnoreCase),
+        "Paddle API URL does not match the selected environment.")
+    .ValidateOnStart();
 
 var app = builder.Build();
 
@@ -92,6 +144,7 @@ app.UseAntiforgery();
 
 
 app.MapPurityAuthenticationEndpoints();
+app.MapBillingEndpoints();
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>()

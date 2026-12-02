@@ -1,0 +1,210 @@
+﻿@page "/pricing"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+
+@using BlazorPurity.Application.Billing
+@using BlazorPurity.Application.Billing.Models
+@using BlazorPurity.Infrastructure.Billing
+@using BlazorPurity.Infrastructure.Billing.Paddle
+@using Microsoft.Extensions.Options
+@using Microsoft.JSInterop
+
+@inject IBillingPlanService BillingPlanService
+@inject IOptions<PaddleOptions> PaddleOptions
+@inject IJSRuntime JS
+
+<PageTitle>Pricing - Blazor Purity</PageTitle>
+
+<div class="container py-5">
+
+    <div class="text-center mb-5">
+        <h1 class="fw-bold">Simple, transparent pricing</h1>
+
+        <p class="text-muted">
+            Choose the right plan for your business.
+        </p>
+    </div>
+
+    <div class="d-flex justify-content-center mb-5">
+
+        <div class="btn-group" role="group">
+
+            <button type="button"
+                    class="btn @(BillingInterval == "Monthly"
+                        ? "btn-primary"
+                        : "btn-outline-primary")"
+                    @onclick='() => SetBillingInterval("Monthly")'>
+
+                Monthly
+            </button>
+
+            <button type="button"
+                    class="btn @(BillingInterval == "Yearly"
+                        ? "btn-primary"
+                        : "btn-outline-primary")"
+                    @onclick='() => SetBillingInterval("Yearly")'>
+
+                Yearly
+                <span class="badge bg-success ms-1">Save more</span>
+            </button>
+
+        </div>
+
+    </div>
+
+    @if (!string.IsNullOrWhiteSpace(ErrorMessage))
+    {
+        <div class="alert alert-danger">
+            @ErrorMessage
+        </div>
+    }
+
+    <div class="row justify-content-center g-4">
+
+        @foreach (var plan in Plans)
+        {
+            <div class="col-md-4">
+
+                <div class="card h-100 shadow-sm">
+
+                    <div class="card-body p-4 d-flex flex-column">
+
+                        <h3 class="fw-bold">
+                            @plan.Name
+                        </h3>
+
+                        <p class="text-muted">
+                            @plan.Description
+                        </p>
+
+                        @if (plan.IsFree)
+                        {
+                            <h2 class="my-3">
+                                Free
+                            </h2>
+                        }
+                        else
+                        {
+                            <h2 class="my-3">
+                                @(plan.Code == "Pro"
+                                    ? (BillingInterval == "Monthly" ? "$5" : "$10")
+                                    : (BillingInterval == "Monthly" ? "$50" : "$100"))
+
+                                <small class="fs-6 text-muted">
+                                    / @(BillingInterval == "Monthly" ? "month" : "year")
+                                </small>
+                            </h2>
+                        }
+
+                        <div class="mt-auto pt-3">
+
+                            @if (plan.IsFree)
+                            {
+                                <a href="/admin"
+                                   class="btn btn-outline-primary w-100">
+                                    Continue with Free
+                                </a>
+                            }
+                            else
+                            {
+                                <button type="button"
+                                        class="btn btn-primary w-100"
+                                        disabled="@IsProcessing"
+                                        @onclick="() => StartCheckoutAsync(plan.Code)">
+
+                                    @if (IsProcessing)
+                                    {
+                                        <span class="spinner-border spinner-border-sm me-2">
+                                            Processing...
+                                        </span>
+
+                                        
+                                    }
+                                    else
+                                    {
+                                        <span>
+                                        Get Started
+                                        </span>
+                                    }
+
+                                </button>
+                            }
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+        }
+
+    </div>
+
+</div>
+
+@code {
+    private IReadOnlyList<BillingPlan> Plans = [];
+
+    private string BillingInterval = "Monthly";
+
+    private bool IsProcessing;
+
+    private bool IsPaddleInitialized;
+
+    private string? ErrorMessage;
+
+    protected override void OnInitialized()
+    {
+        Plans = BillingPlanService.GetPlans();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && !IsPaddleInitialized)
+        {
+            await JS.InvokeVoidAsync(
+                "blazorPurityPaddle.initialize",
+                PaddleOptions.Value.ClientSideToken,
+                PaddleOptions.Value.Environment);
+
+            IsPaddleInitialized = true;
+        }
+    }
+
+    private void SetBillingInterval(string interval)
+    {
+        BillingInterval = interval;
+        ErrorMessage = null;
+    }
+
+    private async Task StartCheckoutAsync(string planCode)
+    {
+        if (IsProcessing)
+            return;
+
+        try
+        {
+            IsProcessing = true;
+            ErrorMessage = null;
+
+            StateHasChanged();
+
+            await JS.InvokeVoidAsync(
+                "blazorPurityPaddle.openCheckout",
+                planCode,
+                BillingInterval);
+        }
+        catch (JSException ex)
+        {
+            ErrorMessage = ex.Message;
+        }
+        catch (Exception)
+        {
+            ErrorMessage = "Unable to start checkout. Please try again.";
+        }
+        finally
+        {
+            IsProcessing = false;
+        }
+    }
+}
