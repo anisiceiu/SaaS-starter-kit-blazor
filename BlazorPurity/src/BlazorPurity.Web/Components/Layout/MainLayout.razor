@@ -2,9 +2,11 @@
 
 @inject NavigationManager Navigation
 @inject HttpClient Http
+@inject IJSRuntime JS
 
 <div>
-    <NavMenu/>
+    <NavMenu />
+
     <!-- ==========================================
          START: Main Content Area
          ========================================== -->
@@ -14,7 +16,7 @@
         <header class="navbar-custom">
             <div class="navbar-left">
                 <!-- Desktop sidebar toggle (visible on large screens only) -->
-                <button  class="btn-desktop-toggle d-none d-xl-flex align-items-center justify-content-center me-3"
+                <button class="btn-desktop-toggle d-none d-xl-flex align-items-center justify-content-center me-3"
                         id="desktop-sidebar-toggle" aria-label="Minimize Sidebar">
                     <i class="bi bi-chevron-bar-left"></i>
                 </button>
@@ -25,8 +27,8 @@
 
                 <!-- Quick Actions Dropdown -->
                 <div class="dropdown ms-2">
-                    <button class="btn-quick-action dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false"
-                            id="quick-actions-dropdown">
+                    <button class="btn-quick-action dropdown-toggle" type="button" data-bs-toggle="dropdown"
+                            aria-expanded="false" id="quick-actions-dropdown">
                         <i class="bi bi-plus-lg"></i>
                         <span>Create</span>
                     </button>
@@ -35,9 +37,7 @@
                         <li><a class="dropdown-item" href="#"><i class="bi bi-file-earmark-plus"></i> New Invoice</a></li>
                         <li><a class="dropdown-item" href="#"><i class="bi bi-person-plus"></i> New User</a></li>
                         <li><a class="dropdown-item" href="#"><i class="bi bi-box-seam"></i> New Product</a></li>
-                        <li>
-                            <hr class="dropdown-divider">
-                        </li>
+                        <li><hr class="dropdown-divider"></li>
                         <li><a class="dropdown-item" href="#"><i class="bi bi-gear"></i> System Settings</a></li>
                     </ul>
                 </div>
@@ -45,7 +45,8 @@
 
             <!-- Mid navbar: search pill -->
             <div class="navbar-search-wrapper">
-                <input type="text" class="navbar-search-input" placeholder="Search anything in Spark..." id="main-search">
+                <input type="text" class="navbar-search-input"
+                       placeholder="Search anything in Spark..." id="main-search">
                 <button class="navbar-search-btn" aria-label="Search">
                     <i class="bi bi-search"></i>
                 </button>
@@ -57,6 +58,8 @@
                 <button class="navbar-action-btn me-1" aria-label="Toggle Fullscreen" id="btn-fullscreen">
                     <i class="bi bi-arrows-fullscreen"></i>
                 </button>
+
+                <!-- Notifications -->
                 <div class="dropdown">
                     <button class="navbar-action-btn dropdown-toggle" type="button" data-bs-toggle="dropdown"
                             aria-expanded="false" id="btn-notifications" data-bs-auto-close="outside">
@@ -70,7 +73,6 @@
                             <button class="btn-clear-all" type="button">Mark all read</button>
                         </div>
                         <div class="notification-list">
-                            <!-- Sale Notification -->
                             <a href="#" class="notification-item">
                                 <div class="notification-icon bg-success text-white">
                                     <i class="bi bi-wallet2"></i>
@@ -81,7 +83,6 @@
                                 </div>
                                 <span class="notification-unread-dot"></span>
                             </a>
-                            <!-- User Registration Notification -->
                             <a href="#" class="notification-item">
                                 <div class="notification-icon bg-primary text-white">
                                     <i class="bi bi-person-plus-fill"></i>
@@ -92,7 +93,6 @@
                                 </div>
                                 <span class="notification-unread-dot"></span>
                             </a>
-                            <!-- Low Stock Notification -->
                             <a href="#" class="notification-item">
                                 <div class="notification-icon bg-warning text-dark">
                                     <i class="bi bi-box-seam-fill"></i>
@@ -120,11 +120,9 @@
                         <li><a class="dropdown-item" href="#"><i class="bi bi-person"></i> My Account</a></li>
                         <li><a class="dropdown-item" href="#"><i class="bi bi-gear"></i> Settings</a></li>
                         <li><a class="dropdown-item" href="#"><i class="bi bi-lock"></i> Lock Screen</a></li>
+                        <li><hr class="dropdown-divider"></li>
                         <li>
-                            <hr class="dropdown-divider">
-                        </li>
-                        <li>
-                            <a class="dropdown-item text-danger" @onclick="Logout">
+                            <a class="dropdown-item text-danger" @onclick="Logout" @onclick:preventDefault="true">
                                 <i class="bi bi-box-arrow-right"></i>
                                 Logout
                             </a>
@@ -134,20 +132,6 @@
             </div>
         </header>
         <!-- END: Top Navbar Component -->
-        <!-- START: Page Header Banner -->
-@*         <div class="page-header">
-            <div>
-                <h1 class="page-title">Blank Page</h1>
-                <p class="page-subtitle">A blank starter template page for custom extensions.</p>
-            </div>
-            <nav aria-label="breadcrumb">
-                <ol class="breadcrumb mb-0">
-                    <li class="breadcrumb-item"><a href="index.html" class="text-decoration-none text-muted-green">Home</a></li>
-                    <li class="breadcrumb-item active text-main" aria-current="page">Blank Page</li>
-                </ol>
-            </nav>
-        </div> *@
-        <!-- END: Page Header Banner -->
         <!-- START: Blank Page Content Area -->
         <div class="card p-4 border-light shadow-sm text-center">
             <div>
@@ -163,7 +147,9 @@
                 </span>
                 <span class="footer-separator">|</span>
                 <span class="footer-copy">
-                    &copy; 2026 Made with <i class="bi bi-heart-fill text-danger footer-heart"></i> by<a href="https://sparkadminpro.gumroad.com/" target="_blank">Spark Admin</a>• Distributed by <a href="https://www.themewagon.com/" target="_blank">ThemeWagon</a>
+                    &copy; 2026 Made with <i class="bi bi-heart-fill text-danger footer-heart"></i> by
+                    <a href="https://sparkadminpro.gumroad.com/" target="_blank">Spark Admin</a> •
+                    Distributed by <a href="https://www.themewagon.com/" target="_blank">ThemeWagon</a>
                 </span>
             </div>
             <div class="footer-right">
@@ -181,7 +167,6 @@
     <!-- ==========================================
          END: Main Content Area
          ========================================== -->
-
 </div>
 
 <div id="blazor-error-ui" data-nosnippet>
@@ -190,35 +175,47 @@
     <span class="dismiss">🗙</span>
 </div>
 
-
-
 @code {
     private IJSObjectReference? module;
 
-
     private async Task Logout()
     {
-        
-        await Http.PostAsync("/api/authentication/logout", null);
+        try
+        {
+            // Call logout endpoint on the server to clear the authentication cookie
+            var response = await Http.PostAsync("/api/authentication/logout", null);
+            Console.WriteLine($"Logout response status: {response.StatusCode}");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Logout request failed: {ex.Message}");
+        }
 
-        Navigation.NavigateTo("/authentication/login", forceLoad: true);
+        // For Blazor InteractiveServer, we must fully reload the page to dispose of the
+        // current circuit and establish a new one without the authenticated user state.
+        // Use a dedicated logout handler to prevent back button access to authenticated pages.
+        try
+        {
+            var module = await JS.InvokeAsync<IJSObjectReference>(
+                "import", "./assets/js/logout-handler.js");
+            await module.InvokeVoidAsync("handleSecureLogout");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error in secure logout: {ex.Message}");
+            // Fallback: direct navigation with location.replace
+            await JS.InvokeVoidAsync("eval", "window.location.replace('/authentication/login?loggedOut=true');");
+        }
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         try
         {
-            // Import the interop module
             module ??= await JS.InvokeAsync<IJSObjectReference>(
-            "import",
-                "./assets/js/dashboard.js");
+                "import", "./assets/js/dashboard.js");
 
-            // // Call initialization hook for menu after Blazor re-renders
-            // // Third-party JS (menu.js, main.js) already handles most initialization
-            // await module.InvokeVoidAsync("initialize");
             await module.InvokeVoidAsync("initializeDashboard");
-
-
         }
         catch (Exception ex)
         {
@@ -227,8 +224,4 @@
 
         await base.OnAfterRenderAsync(firstRender);
     }
-
-    @inject IJSRuntime JS
 }
-
-

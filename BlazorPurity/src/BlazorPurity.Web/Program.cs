@@ -6,6 +6,7 @@ using BlazorPurity.Infrastructure.Identity;
 using BlazorPurity.Web.Authentication;
 using BlazorPurity.Web.Components;
 using BlazorPurity.Web.Services;
+using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -32,7 +33,8 @@ builder.Services.AddScoped<
 builder.Services.AddScoped<IAdminUserService, AdminUserService>();
 builder.Services.AddScoped<IAdminRoleService, AdminRoleService>();
 builder.Services.AddScoped<IAuditLogService, AuditLogService>();
-
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<CustomAntiforgeryStateProvider>();
 builder.Services.AddScoped(sp =>
     new HttpClient
     {
@@ -60,20 +62,29 @@ if (!app.Environment.IsDevelopment())
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseHttpsRedirection();
 
-app.UseAuthentication();
+// Prevent caching of Blazor pages to prevent showing cached authenticated content after logout
 app.Use(async (context, next) =>
 {
-    if (context.User.Identity?.IsAuthenticated == true)
+    // Skip API and static assets - they should be cacheable
+    if (!context.Request.Path.StartsWithSegments("/api") &&
+        !context.Request.Path.StartsWithSegments("/assets") &&
+        !context.Request.Path.StartsWithSegments("/lib") &&
+        !context.Request.Path.StartsWithSegments("/_blazor") &&
+        !context.Request.Path.StartsWithSegments("/app.css") &&
+        context.Request.Path != "/" || context.Request.Path.StartsWithSegments("/authentication"))
     {
-        context.Response.Headers.CacheControl =
-            "no-store, no-cache, must-revalidate";
-
-        context.Response.Headers.Pragma = "no-cache";
-        context.Response.Headers.Expires = "0";
+        // For Blazor interactive pages (authenticated or not), disable caching
+        // This is critical to prevent showing cached authenticated content after logout
+        context.Response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0, private";
+        context.Response.Headers["Pragma"] = "no-cache";
+        context.Response.Headers["Expires"] = "0";
     }
 
     await next();
 });
+
+app.UseAuthentication();
+
 app.UseAuthorization();
 
 app.UseAntiforgery();
@@ -84,6 +95,6 @@ app.MapPurityAuthenticationEndpoints();
 
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
-    .AddInteractiveServerRenderMode();
+    .AddInteractiveServerRenderMode().RequireAuthorization();
 
 app.Run();

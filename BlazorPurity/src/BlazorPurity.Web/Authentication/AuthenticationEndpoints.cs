@@ -139,7 +139,7 @@ public static class AuthenticationEndpoints
                     message = "Registration successful. Please check your email to confirm your account."
                 });
             })
-            .AllowAnonymous();
+            .AllowAnonymous().DisableAntiforgery();
 
 
 
@@ -311,20 +311,40 @@ public static class AuthenticationEndpoints
             .AllowAnonymous();
 
 
-        endpoints.MapPost("/api/authentication/logout", async (HttpContext context, SignInManager<ApplicationUser> signInManager) =>
+        endpoints.MapPost(
+    "/api/authentication/logout",
+    async (
+        HttpContext context,
+        SignInManager<ApplicationUser> signInManager,
+        UserManager<ApplicationUser> userManager,
+        IAuditLogService auditLogService) =>
+    {
+        var user = await userManager.GetUserAsync(context.User);
+        var wasAuthenticated = context.User.Identity?.IsAuthenticated == true;
+
+        // Clears the Identity application cookie
+        await signInManager.SignOutAsync();
+
+        if (wasAuthenticated && user is not null)
         {
-            await signInManager.SignOutAsync();
+            await auditLogService.WriteAsync(new CreateAuditLogRequest
+            {
+                ActorUserId = user.Id,
+                ActorEmail = user.Email,
+                Action = "LogoutSucceeded",
+                EntityType = "Authentication",
+                EntityId = user.Id,
+                Description = "User signed out.",
+                Outcome = "Success",
+                IpAddress = context.Connection.RemoteIpAddress?.ToString(),
+                UserAgent = context.Request.Headers.UserAgent.ToString()
+            });
+        }
 
-            await context.SignOutAsync();
-
-
-            return Results.Ok(
-                new {
-                Authenticated = context.User.Identity?.IsAuthenticated
-                }
-            );
-        });
-
+        return Results.Ok(new { message = "Logged out successfully" });
+    })
+    .RequireAuthorization()
+    .DisableAntiforgery();
         return endpoints;
     }
 }

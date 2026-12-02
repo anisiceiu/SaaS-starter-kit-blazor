@@ -1,10 +1,12 @@
 ﻿@page "/authentication/login"
+@attribute [AllowAnonymous]
 @layout Layout.PublicLayout
 
-@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Authorization
 @using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Forms
 
-@inject AntiforgeryStateProvider AntiforgeryStateProvider
+@inject CustomAntiforgeryStateProvider AntiforgeryStateProvider
 @inject NavigationManager Navigation
 
 <PageTitle>Sign In</PageTitle>
@@ -29,7 +31,7 @@
                             <form method="post" action="/api/authentication/login" data-enhance="false">
                                 <input type="hidden"
                                        name="__RequestVerificationToken"
-                                       value="@AntiforgeryStateProvider.GetAntiforgeryToken().Value" />
+                                       value="@AntiforgeryStateProvider.GetAntiforgeryToken().RequestToken" />
 
                                 <input type="hidden"
                                        name="ReturnUrl"
@@ -150,8 +152,6 @@
 </div>
 
 @code {
-    private AntiforgeryRequestToken? Token { get; set; }
-
     private bool ShowPassword { get; set; }
 
     [SupplyParameterFromQuery(Name = "returnUrl")]
@@ -168,12 +168,6 @@
         "inactive" => "Your account is currently inactive.",
         _ => null
     };
-
-    protected override void OnInitialized()
-    {
-        Token =
-            AntiforgeryStateProvider.GetAntiforgeryToken();
-    }
 
     private void TogglePassword()
     {

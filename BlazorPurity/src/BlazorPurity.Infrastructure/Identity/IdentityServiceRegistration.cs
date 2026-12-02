@@ -3,6 +3,7 @@ using BlazorPurity.Infrastructure.Identity;
 using BlazorPurity.Infrastructure.Persistence.PostgreSQL;
 using BlazorPurity.Infrastructure.Persistence.SqlServer;
 using global::BlazorPurity.Infrastructure.Persistence.SqlServer;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -52,7 +53,22 @@ namespace BlazorPurity.Infrastructure.Identity
                         .AddSignInManager()
                         .AddEntityFrameworkStores<PostgresApplicationDbContext>()
                         .AddDefaultTokenProviders();
-                    
+
+
+                services.ConfigureApplicationCookie(options =>
+                {
+                    options.LoginPath = "/authentication/login";
+                    options.AccessDeniedPath = "/authentication/login?error=forbidden";
+                    options.ReturnUrlParameter = "returnUrl";
+
+                    // These defaults are fine — don't override Path/Domain unless needed
+                    options.Cookie.Name = ".BlazorPurity.Auth";
+                    options.Cookie.HttpOnly = true;
+                    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+                    options.Cookie.SameSite = SameSiteMode.Lax;
+                    // Do NOT set Cookie.Path unless you know you need to
+                });
+
             }
             else if (provider.Equals(
                 "SqlServer",
@@ -80,6 +96,20 @@ namespace BlazorPurity.Infrastructure.Identity
                      .AddSignInManager()
                      .AddEntityFrameworkStores<SqlServerApplicationDbContext>()
                      .AddDefaultTokenProviders();
+
+                services.ConfigureApplicationCookie(options =>
+                {
+                    options.LoginPath = "/authentication/login";
+                    options.AccessDeniedPath = "/authentication/login?error=forbidden";
+                    options.ReturnUrlParameter = "returnUrl";
+
+                    // These defaults are fine — don't override Path/Domain unless needed
+                    options.Cookie.Name = ".BlazorPurity.Auth";
+                    options.Cookie.HttpOnly = true;
+                    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+                    options.Cookie.SameSite = SameSiteMode.Lax;
+                    // Do NOT set Cookie.Path unless you know you need to
+                });
             }
             else
             {

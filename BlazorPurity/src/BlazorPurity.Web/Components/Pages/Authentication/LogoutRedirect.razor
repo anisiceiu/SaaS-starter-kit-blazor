@@ -1,0 +1,62 @@
+@page "/authentication/logout-redirect"
+@using Microsoft.AspNetCore.Authorization
+@attribute [AllowAnonymous]
+@implements IAsyncDisposable
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<PageTitle>Logging out...</PageTitle>
+
+<div class="bg-body-tertiary min-vh-100 d-flex flex-row align-items-center justify-content-center">
+    <div class="container">
+        <div class="text-center">
+            <h1 class="h3 mb-3">Logging out...</h1>
+            <p class="text-muted">Please wait while we redirect you.</p>
+        </div>
+    </div>
+</div>
+
+@code {
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            try
+            {
+                // Clear all storage
+                await JS.InvokeVoidAsync("eval", @"
+                    try {
+                        localStorage.clear();
+                        sessionStorage.clear();
+                    } catch(e) {}
+
+                    // Fill history with no-op entries
+                    for(let i = 0; i < 50; i++) {
+                        window.history.pushState(null, '', window.location.href);
+                    }
+                ");
+
+                // Give the browser a moment to process
+                await Task.Delay(500);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error during logout redirect: {ex.Message}");
+            }
+        }
+
+        // Redirect to login after render
+        if (firstRender)
+        {
+            Navigation.NavigateTo("/authentication/login?loggedOut=true", forceLoad: true);
+        }
+
+        await base.OnAfterRenderAsync(firstRender);
+    }
+
+    async ValueTask IAsyncDisposable.DisposeAsync()
+    {
+        // Cleanup if needed
+        await Task.CompletedTask;
+    }
+}
