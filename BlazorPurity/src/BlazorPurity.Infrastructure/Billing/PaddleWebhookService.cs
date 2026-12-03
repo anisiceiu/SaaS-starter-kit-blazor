@@ -102,17 +102,23 @@ public sealed class PaddleWebhookService : IPaddleWebhookService
     // TRANSACTION PROCESSING
     // ==========================================
 
+
     private async Task ProcessCompletedTransactionAsync(
         PaddleWebhookRequest webhook,
         CancellationToken cancellationToken)
     {
         var data = webhook.Data;
+
+        // 1. Get Paddle transaction ID
         var paddleTransactionId = GetString(data, "id");
 
         if (string.IsNullOrWhiteSpace(paddleTransactionId))
+        {
             throw new InvalidOperationException(
                 "Paddle transaction ID is missing.");
+        }
 
+        // 2. Check duplicate transaction
         var existingTransaction =
             await _db.BillingTransactions.AnyAsync(
                 x => x.PaddleTransactionId == paddleTransactionId,
@@ -123,54 +129,70 @@ public sealed class PaddleWebhookService : IPaddleWebhookService
             _logger.LogInformation(
                 "Paddle transaction already exists: {TransactionId}",
                 paddleTransactionId);
+
             return;
         }
 
+        // 3. Get application user ID
         var customData = GetProperty(data, "custom_data");
         var userId = GetString(customData, "app_user_id");
 
         if (string.IsNullOrWhiteSpace(userId))
-            throw new InvalidOperationException(
-                "app_user_id is missing from transaction custom_data.");
-
-        var status = GetString(data, "status") ?? "completed";
-        var currencyCode = GetString(data, "currency_code") ?? "USD";
-
-        var totalAmountText = GetString(
-            GetProperty(
-                GetProperty(data, "details"),
-                "totals"),
-            "total");
-
-        if (!decimal.TryParse(
-            totalAmountText,
-            NumberStyles.Number,
-            CultureInfo.InvariantCulture,
-            out var totalAmount))
         {
             throw new InvalidOperationException(
-                "Paddle transaction total amount is invalid.");
+                "app_user_id is missing from transaction custom_data.");
         }
 
+        // 4. Get transaction information
+        var status = GetString(data, "status") ?? "completed";
+
+        var currencyCode =
+            GetString(data, "currency_code") ?? "USD";
+
+        // 5. Read Paddle transaction total
+        var details = GetProperty(data, "details");
+        var totals = GetProperty(details, "totals");
+
+        var totalAmountText = GetString(totals, "total");
+
+        // Paddle returns this amount in minor units.
+        // Example: USD 5.00 = "500"
+        var totalAmountMinorUnits =
+            ParsePaddleMinorUnits(totalAmountText);
+
+        // 6. Create billing transaction
         var billingTransaction = new BillingTransaction
         {
             UserId = userId,
+
             PaddleTransactionId = paddleTransactionId,
-            PaddleSubscriptionId = GetString(data, "subscription_id"),
+
+            PaddleSubscriptionId =
+                GetString(data, "subscription_id"),
+
             Status = status,
+
             CurrencyCode = currencyCode,
-            TotalAmountMinorUnits = ToMinorUnits(
-                totalAmount, currencyCode),
+
+            TotalAmountMinorUnits = totalAmountMinorUnits,
+
             CompletedAtUtc = webhook.OccurredAt.UtcDateTime,
+
             CreatedAtUtc = DateTime.UtcNow
         };
 
+        // 7. Add transaction to database
         _db.BillingTransactions.Add(billingTransaction);
 
         _logger.LogInformation(
-            "Billing transaction prepared: {TransactionId}",
-            paddleTransactionId);
+            "Billing transaction prepared. " +
+            "TransactionId: {TransactionId}, " +
+            "Amount: {Amount}, Currency: {Currency}",
+            paddleTransactionId,
+            totalAmountMinorUnits,
+            currencyCode);
     }
+
 
     // ==========================================
     // SUBSCRIPTION PROCESSING
@@ -349,23 +371,20 @@ public sealed class PaddleWebhookService : IPaddleWebhookService
         return null;
     }
 
-    private static long ToMinorUnits(
-        decimal amount,
-        string currencyCode)
+
+    private static long ParsePaddleMinorUnits(string amount)
     {
-        var decimalPlaces = currencyCode.ToUpperInvariant() switch
+        if (!long.TryParse(
+            amount,
+            NumberStyles.Integer,
+            CultureInfo.InvariantCulture,
+            out var minorUnits))
         {
-            "BHD" or "KWD" or "OMR" or "JOD" => 3,
-            "JPY" or "KRW" or "VND" or "CLP" => 0,
-            _ => 2
-        };
+            throw new InvalidOperationException(
+                "Paddle transaction amount is invalid.");
+        }
 
-        var multiplier = (decimal)Math.Pow(10, decimalPlaces);
-
-        return decimal.ToInt64(
-            decimal.Round(
-                amount * multiplier,
-                0,
-                MidpointRounding.AwayFromZero));
+        return minorUnits;
     }
+
 }

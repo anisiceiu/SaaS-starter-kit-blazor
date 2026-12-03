@@ -2,9 +2,9 @@
 
 public interface IBillingService
 {
-    Task<SubscriptionDto?> GetCurrentSubscriptionAsync(
-        string userId,
-        CancellationToken cancellationToken = default);
+    Task<BillingOverviewDto> GetOverviewAsync(
+         string userId,
+         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<BillingTransactionDto>>
         GetBillingHistoryAsync(

@@ -2,6 +2,8 @@
 
 public sealed class SubscriptionDto
 {
+   
+    
     public long Id { get; set; }
 
     public string UserId { get; set; } = string.Empty;
@@ -11,6 +13,8 @@ public sealed class SubscriptionDto
     public string PlanName { get; set; } = "Free";
 
     public string Status { get; set; } = "inactive";
+
+    public string BillingInterval { get; set; } = string.Empty;
 
     public string? PaddleCustomerId { get; set; }
 

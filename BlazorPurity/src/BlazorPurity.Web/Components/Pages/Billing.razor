@@ -1,0 +1,448 @@
+﻿@page "/billing"
+@attribute [Authorize]
+
+@using Microsoft.Extensions.Logging
+@inject ILogger<Billing> Logger
+
+@using System.Security.Claims
+@using BlazorPurity.Application.Billing
+@using BlazorPurity.Application.Billing.DTOs
+@using BlazorPurity.Infrastructure.Billing.Paddle
+@using BlazorPurity.Infrastructure.Identity
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.Extensions.Options
+@using Microsoft.JSInterop
+
+@inject IBillingService BillingService
+@inject IPaddleCheckoutService CheckoutService
+@inject UserManager<ApplicationUser> UserManager
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject IOptions<PaddleOptions> PaddleOptions
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<PageTitle>Billing - Blazor Purity</PageTitle>
+
+<div class="container-fluid py-4">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h3 class="mb-1">Billing & Subscription</h3>
+            <p class="text-muted mb-0">
+                Manage your subscription and payment history.
+            </p>
+        </div>
+    </div>
+
+    @if (isLoading)
+    {
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary"></div>
+            <p class="text-muted mt-2">Loading billing information...</p>
+        </div>
+    }
+    else
+    {
+        @if (!string.IsNullOrWhiteSpace(errorMessage))
+        {
+            <div class="alert alert-danger" role="alert">
+                @errorMessage
+            </div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(successMessage))
+        {
+            <div class="alert alert-success" role="alert">
+                @successMessage
+            </div>
+        }
+
+        <!-- Subscription Overview -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-white py-3">
+                <h5 class="mb-0">Your Subscriptions</h5>
+            </div>
+
+            <div class="card-body">
+
+                @if (overview?.Subscriptions == null ||
+                     overview.Subscriptions.Count == 0)
+                {
+                    <div class="text-center py-4">
+                        <h6>No subscription found</h6>
+                        <p class="text-muted mb-0">
+                            Choose a plan below to get started.
+                        </p>
+                    </div>
+                }
+                else
+                {
+                    <div class="row g-3">
+                        @foreach (var subscription in overview.Subscriptions)
+                        {
+                            <div class="col-md-6 col-xl-4">
+                                <div class="border rounded p-3 h-100">
+
+                                    <div class="d-flex justify-content-between align-items-center mb-3">
+                                        <h5 class="mb-0">
+                                            @subscription.PlanCode
+                                        </h5>
+
+                                        <span class="badge @GetStatusClass(subscription.Status)">
+                                            @subscription.Status
+                                        </span>
+                                    </div>
+
+                                    <p class="mb-2">
+                                        <strong>Billing:</strong>
+                                        @subscription.BillingInterval
+                                    </p>
+
+                                    <p class="mb-2">
+                                        <strong>Started:</strong>
+                                        @FormatDate(subscription.CurrentPeriodStartsAtUtc)
+                                    </p>
+
+                                    <p class="mb-2">
+                                        <strong>Period ends:</strong>
+                                        @FormatDate(subscription.CurrentPeriodEndsAtUtc)
+                                    </p>
+
+                                    @if (subscription.ScheduledChange)
+                                    {
+                                        <div class="alert alert-warning small mb-0 mt-3">
+                                            A subscription change is scheduled.
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+
+                <div class="mt-3">
+                    <button class="btn btn-outline-primary"
+                            @onclick="OpenCustomerPortalAsync"
+                            disabled="@isProcessing">
+                        Manage Billing
+                    </button>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Available Plans -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header bg-white py-3">
+                <h5 class="mb-0">Available Plans</h5>
+            </div>
+
+            <div class="card-body">
+                @if (PaddleOptions.Value.Plans.Count == 0)
+                {
+                    <p class="text-muted mb-0">
+                        No billing plans are configured.
+                    </p>
+                }
+                else
+                {
+                    <div class="row g-3">
+                        @foreach (var plan in PaddleOptions.Value.Plans)
+                        {
+                            <div class="col-md-6 col-xl-4">
+                                <div class="border rounded p-3 h-100">
+                                    <h5>@plan.Key</h5>
+
+                                    <p class="text-muted small">
+                                        Select your billing interval.
+                                    </p>
+
+                                    <div class="d-flex gap-2">
+                                        @if (!string.IsNullOrWhiteSpace(plan.Value.MonthlyPriceId))
+                                        {
+                                            <button class="btn btn-primary btn-sm"
+                                                    disabled="@isProcessing"
+                                                    @onclick='() => StartCheckoutAsync(plan.Key,"monthly")'>
+                                                Monthly
+                                            </button>
+                                        }
+
+                                        @if (!string.IsNullOrWhiteSpace(plan.Value.YearlyPriceId))
+                                        {
+                                            <button class="btn btn-outline-primary btn-sm"
+                                                    disabled="@isProcessing"
+                                                    @onclick='() => StartCheckoutAsync(plan.Key,"yearly")'>
+                                                Yearly
+                                            </button>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Transaction History -->
+        <div class="card shadow-sm">
+            <div class="card-header bg-white py-3">
+                <h5 class="mb-0">Payment History</h5>
+            </div>
+
+            <div class="card-body p-0">
+                @if (transactions.Count == 0)
+                {
+                    <div class="text-center py-4">
+                        <p class="text-muted mb-0">
+                            No payment transactions found.
+                        </p>
+                    </div>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Transaction</th>
+                                    <th>Date</th>
+                                    <th>Amount</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var transaction in transactions)
+                                {
+                                    <tr>
+                                        <td>
+                                            <span class="small">
+                                                @transaction.PaddleTransactionId
+                                            </span>
+                                        </td>
+                                        <td>
+                                            @FormatDate(transaction.CompletedAtUtc
+                                                ?? transaction.CreatedAtUtc)
+                                        </td>
+                                        <td>
+                                            @FormatAmount(
+                                                transaction.TotalAmountMinorUnits,
+                                                transaction.CurrencyCode)
+                                        </td>
+                                        <td>
+                                            <span class="badge @GetStatusClass(transaction.Status)">
+                                                @transaction.Status
+                                            </span>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+</div>
+
+@if (isProcessing)
+{
+    <div class="position-fixed bottom-0 end-0 p-3" style="z-index: 1050">
+        <div class="alert alert-info shadow mb-0">
+            <span class="spinner-border spinner-border-sm me-2"></span>
+            Processing...
+        </div>
+    </div>
+}
+
+@code {
+    private BillingOverviewDto? overview;
+    private IReadOnlyList<BillingTransactionDto> transactions =
+        Array.Empty<BillingTransactionDto>();
+
+    private string? userId;
+    private string? errorMessage;
+    private string? successMessage;
+    private bool paddleReady;
+
+    private bool isLoading = true;
+    private bool isProcessing;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var authState =
+                await AuthenticationStateProvider.GetAuthenticationStateAsync();
+
+            var user = await UserManager.GetUserAsync(authState.User);
+
+            if (user is null)
+            {
+                Navigation.NavigateTo("/account/login");
+                return;
+            }
+
+            userId = user.Id;
+
+            await LoadBillingDataAsync();
+        }
+        catch
+        {
+            errorMessage = "Unable to load billing information.";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task LoadBillingDataAsync()
+    {
+        if (string.IsNullOrWhiteSpace(userId))
+            return;
+
+        overview = await BillingService.GetOverviewAsync(userId);
+        transactions =
+            await BillingService.GetBillingHistoryAsync(userId);
+    }
+
+    private async Task StartCheckoutAsync(
+     string planCode,
+     string billingInterval)
+    {
+        if (string.IsNullOrWhiteSpace(userId))
+            return;
+
+        isProcessing = true;
+        errorMessage = null;
+        successMessage = null;
+
+        try
+        {
+            var transactionId =
+                await CheckoutService.CreateTransactionAsync(
+                    userId,
+                    planCode,
+                    billingInterval);
+
+            if (string.IsNullOrWhiteSpace(transactionId))
+            {
+                errorMessage = "Paddle returned an empty transaction ID.";
+                return;
+            }
+
+            if (!paddleReady)
+            {
+                errorMessage = "Paddle is not ready. Please refresh the page.";
+                return;
+            }
+
+            await JS.InvokeVoidAsync(
+                "blazorPurityPaddle.openCheckout",
+                transactionId);
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isProcessing = false;
+        }
+    }
+
+    private async Task OpenCustomerPortalAsync()
+    {
+        if (string.IsNullOrWhiteSpace(userId))
+            return;
+
+        isProcessing = true;
+        errorMessage = null;
+
+        try
+        {
+            var portalUrl =
+                await BillingService.CreateCustomerPortalSessionAsync(userId);
+
+            Navigation.NavigateTo(portalUrl, forceLoad: true);
+        }
+        catch
+        {
+            errorMessage =
+                "Unable to open the billing portal. Please try again.";
+        }
+        finally
+        {
+            isProcessing = false;
+        }
+    }
+
+    private static string GetStatusClass(string? status)
+    {
+        return status?.ToLowerInvariant() switch
+        {
+            "active" or "completed" or "paid" or "trialing"
+                => "bg-success",
+
+            "past_due" or "pending" or "paused"
+                => "bg-warning text-dark",
+
+            "canceled" or "cancelled" or "failed" or "inactive"
+                => "bg-danger",
+
+            _ => "bg-secondary"
+        };
+    }
+
+    private static string FormatDate(DateTime? date)
+    {
+        return date?.ToLocalTime().ToString("dd MMM yyyy") ?? "—";
+    }
+
+   
+    private static string FormatAmount(
+        long amountMinorUnits,
+        string currencyCode)
+    {
+        var code = currencyCode?.ToUpperInvariant() ?? "USD";
+
+        var precision = code switch
+        {
+            "BHD" or "KWD" or "OMR" or "JOD" => 3,
+            "JPY" or "KRW" or "VND" => 0,
+            _ => 2
+        };
+
+        var divisor = (decimal)Math.Pow(10, precision);
+        var amount = amountMinorUnits / divisor;
+
+        return $"{code} {amount.ToString($"N{precision}",
+            System.Globalization.CultureInfo.InvariantCulture)}";
+    }
+
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+            return;
+
+        try
+        {
+            await JS.InvokeVoidAsync(
+                "blazorPurityPaddle.initialize",
+                PaddleOptions.Value.ClientSideToken,
+                PaddleOptions.Value.Environment);
+
+            paddleReady = true;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Paddle initialization failed.");
+            errorMessage = "Paddle initialization failed: " + ex.Message;
+            StateHasChanged();
+        }
+    }
+}

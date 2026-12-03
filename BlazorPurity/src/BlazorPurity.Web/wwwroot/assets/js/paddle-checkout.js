@@ -1,84 +1,68 @@
-﻿window.blazorPurityPaddle = (function () {
+﻿
+window.blazorPurityPaddle = (() => {
     let initialized = false;
+    let initializationPromise = null;
 
-    function initialize(token, environment) {
-        if (initialized) {
-            return;
-        }
-
-        if (!window.Paddle) {
-            throw new Error("Paddle.js could not be loaded.");
-        }
-
-        if (!token) {
-            throw new Error("Paddle client-side token is missing.");
-        }
-
-        if (environment.toLowerCase() === "sandbox") {
-            Paddle.Environment.set("sandbox");
-        }
-
-        Paddle.Initialize({
-            token: token,
-
-            eventCallback: function (event) {
-                if (event.name === "checkout.completed") {
-                    window.location.href = "/billing/success";
-                }
+    async function waitForPaddle() {
+        for (let i = 0; i < 100; i++) {
+            if (window.Paddle &&
+                typeof window.Paddle.Initialize === "function") {
+                return;
             }
-        });
 
-        initialized = true;
+            await new Promise(resolve => setTimeout(resolve, 100));
+        }
+
+        throw new Error("Paddle.js SDK failed to load.");
     }
 
-    async function openCheckout(planCode, billingInterval) {
+    async function initialize(clientToken, environment) {
+        if (initialized) return;
+
+        if (initializationPromise) {
+            return initializationPromise;
+        }
+
+        initializationPromise = (async () => {
+            await waitForPaddle();
+
+            if (!clientToken) {
+                throw new Error("Paddle client-side token is missing.");
+            }
+
+            if (environment?.toLowerCase() === "sandbox") {
+                window.Paddle.Environment.set("sandbox");
+            }
+
+            window.Paddle.Initialize({
+                token: clientToken
+            });
+
+            initialized = true;
+
+            console.log("Paddle initialized successfully.");
+        })();
+
+        try {
+            await initializationPromise;
+        } catch (error) {
+            initializationPromise = null;
+            throw error;
+        }
+    }
+
+    function openCheckout(transactionId) {
         if (!initialized) {
             throw new Error("Paddle has not been initialized.");
         }
 
-        const response = await fetch("/api/billing/checkout", {
-            method: "POST",
-            credentials: "same-origin",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                planCode: planCode,
-                billingInterval: billingInterval
-            })
-        });
-
-        let result;
-
-        try {
-            result = await response.json();
-        } catch {
-            throw new Error("Unable to read the checkout response.");
-        }
-
-        if (!response.ok) {
-            throw new Error(
-                result.message || "Unable to create checkout."
-            );
-        }
-
-        if (!result.transactionId) {
-            throw new Error("Transaction ID was not returned.");
-        }
-
-        Paddle.Checkout.open({
-            transactionId: result.transactionId,
-
-            settings: {
-                displayMode: "overlay",
-                theme: "light",
-                locale: "en"
-            }
+        window.Paddle.Checkout.open({
+            transactionId: transactionId
         });
     }
 
     return {
-        initialize: initialize,
-        openCheckout: openCheckout
+        initialize,
+        openCheckout
     };
 })();

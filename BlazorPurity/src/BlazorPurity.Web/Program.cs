@@ -99,6 +99,12 @@ builder.Services
 builder.Services.AddSingleton<PaddleWebhookSignatureValidator>();
 builder.Services.AddScoped<IPaddleWebhookService, PaddleWebhookService>();
 
+builder.Services.AddScoped<IBillingService, BillingService>();
+
+builder.Services.AddHttpClient<
+    IPaddleCustomerPortalService,
+    PaddleCustomerPortalService>();
+
 var app = builder.Build();
 
 
