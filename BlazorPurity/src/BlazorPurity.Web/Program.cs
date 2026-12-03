@@ -12,6 +12,7 @@ using BlazorPurity.Web.Components;
 using BlazorPurity.Web.Endpoints;
 using BlazorPurity.Web.Services;
 using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -28,7 +29,16 @@ builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme)
     .AddIdentityCookies();
 
 builder.Services.AddAntiforgery();
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("RequireActiveSubscription", policy =>
+    {
+        policy.RequireAuthenticatedUser();
+
+        policy.AddRequirements(
+            new ActiveSubscriptionRequirement());
+    });
+});
 
 builder.Services.AddCascadingAuthenticationState();
 
@@ -101,6 +111,14 @@ builder.Services.AddScoped<IPaddleWebhookService, PaddleWebhookService>();
 
 builder.Services.AddScoped<IBillingService, BillingService>();
 
+builder.Services.AddScoped<
+    ISubscriptionAccessService,
+    SubscriptionAccessService>();
+
+builder.Services.AddScoped<
+    IAuthorizationHandler,
+    ActiveSubscriptionHandler>();
+
 builder.Services.AddHttpClient<
     IPaddleCustomerPortalService,
     PaddleCustomerPortalService>();
@@ -156,7 +174,7 @@ app.MapPaddleWebhookEndpoints();
 
 
 
-
+app.MapPaidSampleEndpoints();
 app.MapPurityAuthenticationEndpoints();
 app.MapBillingEndpoints();
 

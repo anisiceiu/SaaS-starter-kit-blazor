@@ -1,15 +1,9 @@
-﻿public interface ISubscriptionAccessService
+﻿
+namespace BlazorPurity.Application.Billing;
+
+public interface ISubscriptionAccessService
 {
-    Task<bool> HasActiveSubscriptionAsync(
-        string userId,
-        CancellationToken cancellationToken = default);
-
-    Task<bool> HasAccessToFeatureAsync(
-        string userId,
-        string featureCode,
-        CancellationToken cancellationToken = default);
-
-    Task<string> GetCurrentPlanAsync(
+    Task<bool> HasAccessAsync(
         string userId,
         CancellationToken cancellationToken = default);
 }

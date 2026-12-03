@@ -1,0 +1,30 @@
+﻿@page "/paid-sample"
+
+@using Microsoft.AspNetCore.Authorization
+@attribute [Authorize(Policy = "RequireActiveSubscription")]
+
+<PageTitle>Paid Sample</PageTitle>
+
+<div class="container py-4">
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <h3 class="card-title">Paid Feature Demo</h3>
+
+            <p class="text-muted">
+                This page is available to active subscribers only.
+            </p>
+
+            <div class="alert alert-success">
+                Your subscription access has been verified.
+            </div>
+
+            <h5>Premium Features</h5>
+
+            <ul>
+                <li>Advanced Analytics</li>
+                <li>Premium Reports</li>
+                <li>Export Functionality</li>
+            </ul>
+        </div>
+    </div>
+</div>

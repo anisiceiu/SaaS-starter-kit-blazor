@@ -292,7 +292,7 @@ public static class AuthenticationEndpoints
                         return Results.LocalRedirect(returnUrl);
                     }
 
-                    return Results.Redirect("/admin");
+                    return Results.Redirect("/");
                 }
 
                 if (result.IsLockedOut)
