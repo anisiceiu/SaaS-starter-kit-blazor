@@ -161,6 +161,9 @@ namespace BlazorPurity.Infrastructure.Persistence.SqlServer.Migrations
                     b.Property<DateTime?>("CurrentPeriodStartsAtUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("LastEventOccurredAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("PaddleCustomerId")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");

@@ -1,6 +1,7 @@
 using BlazorPurity.Application.Admin.Interfaces;
 using BlazorPurity.Application.Auditing.Interfaces;
 using BlazorPurity.Application.Billing;
+using BlazorPurity.Application.Billing.Interfaces;
 using BlazorPurity.Infrastructure.Admin;
 using BlazorPurity.Infrastructure.Auditing;
 using BlazorPurity.Infrastructure.Billing;
@@ -96,6 +97,7 @@ builder.Services
     .ValidateOnStart();
 
 builder.Services.AddSingleton<PaddleWebhookSignatureValidator>();
+builder.Services.AddScoped<IPaddleWebhookService, PaddleWebhookService>();
 
 var app = builder.Build();
 

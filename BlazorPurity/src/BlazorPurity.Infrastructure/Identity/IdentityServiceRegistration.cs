@@ -1,4 +1,5 @@
 ﻿using BlazorPurity.Application.Auditing.Interfaces;
+using BlazorPurity.Application.Billing.Interfaces;
 using BlazorPurity.Infrastructure.Identity;
 using BlazorPurity.Infrastructure.Persistence.PostgreSQL;
 using BlazorPurity.Infrastructure.Persistence.SqlServer;
@@ -41,6 +42,9 @@ namespace BlazorPurity.Infrastructure.Identity
                 services.AddScoped<IAuditLogDbContext>(sp =>
                     sp.GetRequiredService<PostgresApplicationDbContext>());
 
+                services.AddScoped<IBillingDbContext>(
+                provider => provider.GetRequiredService<PostgresApplicationDbContext>());
+
                 services.AddDbContext<PostgresApplicationDbContext>(
                     options => options.UseNpgsql(
                         connectionString,
@@ -82,6 +86,9 @@ namespace BlazorPurity.Infrastructure.Identity
 
                 services.AddScoped<IAuditLogDbContext>(sp =>
                     sp.GetRequiredService<SqlServerApplicationDbContext>());
+
+                services.AddScoped<IBillingDbContext>(
+                provider => provider.GetRequiredService<SqlServerApplicationDbContext>());
 
                 services.AddDbContext<SqlServerApplicationDbContext>(
                     options => options.UseSqlServer(

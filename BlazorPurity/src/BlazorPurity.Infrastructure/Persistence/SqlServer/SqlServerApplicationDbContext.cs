@@ -1,4 +1,5 @@
 ﻿using BlazorPurity.Application.Auditing.Interfaces;
+using BlazorPurity.Application.Billing.Interfaces;
 using BlazorPurity.Domain.Entities;
 using BlazorPurity.Infrastructure.Identity;
 using global::BlazorPurity.Infrastructure.Identity;
@@ -13,7 +14,7 @@ namespace BlazorPurity.Infrastructure.Persistence.SqlServer
 {
 
     public class SqlServerApplicationDbContext
-        : IdentityDbContext<ApplicationUser>, IAuditLogDbContext
+        : IdentityDbContext<ApplicationUser>, IAuditLogDbContext, IBillingDbContext
     {
 
         public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
